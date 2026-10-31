@@ -173,7 +173,13 @@ export function AtajoClient({ token }: { token: string }) {
                   flexShrink: 0,
                 }}
               >
-                {copiedUrl ? '✓ Copiada' : 'Copiar URL'}
+                {copiedUrl ? (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <Icon name="check" size="sm" /> Copiada
+                  </span>
+                ) : (
+                  'Copiar URL'
+                )}
               </button>
             </div>
           </div>
@@ -213,7 +219,13 @@ export function AtajoClient({ token }: { token: string }) {
                   flexShrink: 0,
                 }}
               >
-                {copiedToken ? '✓ Copiado' : 'Copiar token'}
+                {copiedToken ? (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <Icon name="check" size="sm" /> Copiado
+                  </span>
+                ) : (
+                  'Copiar token'
+                )}
               </button>
             </div>
           </div>

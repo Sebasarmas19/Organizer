@@ -19,8 +19,8 @@
       - Peticiones POST y mutaciones pasan directo sin cachear.
    ========================================================================= */
 
-const STATIC_CACHE = 'organizer-static-v2';
-const PAGES_CACHE = 'organizer-pages-v2';
+const STATIC_CACHE = 'organizer-static-v3';
+const PAGES_CACHE = 'organizer-pages-v3';
 const ALLOWED_CACHES = [STATIC_CACHE, PAGES_CACHE];
 
 const PRECACHE_ASSETS = [
@@ -46,7 +46,20 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     Promise.all([
       caches.open(STATIC_CACHE).then((cache) => cache.addAll(PRECACHE_ASSETS).catch(() => {})),
-      caches.open(PAGES_CACHE).then((cache) => cache.addAll(PRECACHE_ROUTES).catch(() => {})),
+      caches.open(PAGES_CACHE).then(async (cache) => {
+        await Promise.all(
+          PRECACHE_ROUTES.map(async (route) => {
+            try {
+              const res = await fetch(route, { credentials: 'same-origin' });
+              if (res && res.status === 200 && !res.redirected) {
+                await cache.put(route, res.clone());
+              }
+            } catch {
+              // Ignorar fallos de red durante install
+            }
+          })
+        );
+      }),
     ])
   );
 });
@@ -83,6 +96,15 @@ self.addEventListener('fetch', (event) => {
 
   // Ignorar endpoints de API y captura externa (/api/**)
   if (url.pathname.startsWith('/api/')) return;
+
+  // Ignorar prefetches especulativos del router de Next.js (evita cachear stubs /_tree o fallar si se abortan)
+  if (
+    req.headers.get('next-router-prefetch') === '1' ||
+    req.headers.get('next-router-segment-prefetch') ||
+    req.headers.get('purpose') === 'prefetch'
+  ) {
+    return;
+  }
 
   // 1. Assets estáticos inmutables (_next/static/** y precached icons): Cache-First
   const isStaticAsset =
@@ -121,7 +143,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
+          if (networkResponse && networkResponse.status === 200 && !networkResponse.redirected) {
             const clone = networkResponse.clone();
             caches.open(PAGES_CACHE).then((cache) => cache.put(req, clone).catch(() => {})).catch(() => {});
           }
@@ -130,7 +152,7 @@ self.addEventListener('fetch', (event) => {
         .catch(async () => {
           // Fallo de red: intentar servir la copia en caché de esta página
           const cached = await caches.match(req);
-          if (cached) return cached;
+          if (cached && !cached.redirected) return cached;
 
           // Si navegaba a una página no guardada en caché, mostrar pantalla de cortesía limpia
           // (NUNCA servir '/' cruzado para no romper la hidratación de React/Next.js)

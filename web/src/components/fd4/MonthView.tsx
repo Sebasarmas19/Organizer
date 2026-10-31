@@ -106,7 +106,7 @@ export function MonthView({ data }: { data: Fd4MonthData }) {
             scroll={false}
           >
             <span>Ver día</span>
-            <span aria-hidden>›</span>
+            <Icon name="chevron-right" size="sm" />
           </Link>
         </div>
 

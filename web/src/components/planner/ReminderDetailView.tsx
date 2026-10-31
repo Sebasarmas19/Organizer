@@ -320,8 +320,10 @@ export function ReminderDetailView({ detail, isNew }: { detail: ReminderDetail; 
             className="fd5-btn fd5-btn--accent"
             onClick={onMarkDelivered}
             disabled={pending}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
-            ✓ Ya lo entregué
+            <Icon name="check" size="sm" />
+            <span>Ya lo entregué</span>
           </button>
         ) : null}
         <Link href={`/calendario?v=dia&d=${detail.occursOn}`} className="fd5-btn">
@@ -338,8 +340,9 @@ export function ReminderDetailView({ detail, isNew }: { detail: ReminderDetail; 
         )}
       </div>
       {deliveredSuccess ? (
-        <p className="fd5-hint" style={{ color: 'var(--class)' }}>
-          ✓ Marcado como entregado. Se silenciaron las alertas y quedó registrado.
+        <p className="fd5-hint" style={{ color: 'var(--class)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <Icon name="check-circle" size="sm" />
+          <span>Marcado como entregado. Se silenciaron las alertas y quedó registrado.</span>
         </p>
       ) : null}
       {confirmDelete ? (

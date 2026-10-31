@@ -139,6 +139,7 @@ export function DeskSidebar({
             <Link
               key={c.dateStr}
               href={`/calendario?v=dia&d=${c.dateStr}`}
+              prefetch={false}
               className="fd-mini__cell"
               data-out={c.isCurrentMonth ? 'false' : 'true'}
               data-today={c.isToday ? 'true' : 'false'}

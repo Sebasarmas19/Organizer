@@ -92,7 +92,7 @@ export default async function CalendarioPage({
   const dateStr = safeDate(params.d, todayStr);
   const { year, month } = parseDateString(dateStr);
 
-  const [title, subtitle, body, exportPayload] = await (async (): Promise<[string, string, React.ReactNode, ExportSchedulePayload]> => {
+  const loadCalendarView = async (): Promise<[string, string, React.ReactNode, ExportSchedulePayload]> => {
     if (view === 'mes') {
       const data = await getMonthView(supabase, user.id, year, month, dateStr, timezone);
       const payload = buildMonthExportPayload(data);
@@ -106,7 +106,12 @@ export default async function CalendarioPage({
     const data = await getDayView(supabase, user.id, dateStr, timezone);
     const payload = buildDayExportPayload(data);
     return [data.title, data.sub, <DayView key="d" data={data} />, payload];
-  })();
+  };
+
+  const [title, subtitle, body, exportPayload] = await loadCalendarView().catch((err) => {
+    console.warn('Reintentando carga de calendario tras fallo transitorio:', err);
+    return loadCalendarView();
+  });
 
   return (
     <div className="fd-app">

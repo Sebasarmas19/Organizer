@@ -91,7 +91,7 @@ export function CreateSheet({
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 4,
+                gap: 5,
                 padding: '2px 8px',
                 borderRadius: 999,
                 background: 'var(--io-tint-soft)',
@@ -99,9 +99,19 @@ export function CreateSheet({
                 fontWeight: 600,
               }}
             >
-              {parsed.date ? `📅 ${parsed.date}` : null}
+              {parsed.date ? (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                  <Glyph name="calendar" style={{ width: 13, height: 13 }} />
+                  {parsed.date}
+                </span>
+              ) : null}
               {parsed.date && parsed.time ? ' · ' : null}
-              {parsed.time ? `⏰ ${parsed.time}` : null}
+              {parsed.time ? (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                  <Glyph name="clock" style={{ width: 13, height: 13 }} />
+                  {parsed.time}
+                </span>
+              ) : null}
               <button
                 type="button"
                 onClick={() => setDismissParsed(true)}
@@ -111,11 +121,12 @@ export function CreateSheet({
                   color: 'inherit',
                   cursor: 'pointer',
                   padding: '0 2px',
-                  fontWeight: 'bold',
+                  display: 'inline-flex',
+                  alignItems: 'center',
                 }}
                 aria-label="Descartar fecha detectada"
               >
-                ×
+                <Glyph name="xmark" style={{ width: 12, height: 12 }} />
               </button>
             </span>
             <span style={{ color: 'var(--io-label-3)', fontSize: 11 }}>Detectado en vivo</span>

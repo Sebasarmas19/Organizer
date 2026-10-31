@@ -68,8 +68,8 @@ await runSuite('1. Static Source Code & Contract Analysis', async () => {
 
   // Initial 5 min trigger (300 seconds)
   assert(
-    inicioCode.includes('setTimerSeconds(300)') && inicioCode.includes('⏱ 5 min'),
-    'InicioScreen has "⏱ 5 min" button initializing timer to 300 seconds'
+    inicioCode.includes('setTimerSeconds(300)') && inicioCode.includes('5 min'),
+    'InicioScreen has "5 min" button initializing timer to 300 seconds'
   );
 
   // Interval countdown & condition check

@@ -3,12 +3,30 @@
 /* ============================================================================
    Organizer · Límite de error global para la aplicación
    Regla 5 ("la app nunca regaña") y regla 6 ("nada se pierde en silencio").
-   Si Supabase no responde o falla la red, el usuario ve una explicación clara
-   y un botón para reintentar, en lugar de una pantalla en blanco o de Next.js.
+   Si Supabase no responde, falla la red o hay desfase de caché tras un
+   despliegue, limpia las cachés obsoletas del Service Worker y se recupera
+   automáticamente o permite reintentar de verdad.
    ========================================================================= */
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+
+async function purgeStaleCaches() {
+  if (typeof window === 'undefined') return;
+  try {
+    if ('caches' in window) {
+      const keys = await window.caches.keys();
+      await Promise.all(keys.map((k) => window.caches.delete(k)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.update().catch(() => {})));
+    }
+  } catch {
+    // Ignorar errores de limpieza de caché
+  }
+}
 
 export default function ErrorBoundary({
   error,
@@ -17,9 +35,50 @@ export default function ErrorBoundary({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const router = useRouter();
+  const [retrying, setRetrying] = useState(false);
+
   useEffect(() => {
     console.error('Error boundary capturó un fallo no controlado:', error);
+
+    // Si es un fallo de chunk tras despliegue o primer fallo en esta ruta,
+    // limpiar caché del Service Worker y recargar limpiamente una sola vez.
+    if (typeof window !== 'undefined' && navigator.onLine !== false) {
+      const key = `organizer:err-recover:${window.location.pathname}`;
+      const lastRecover = Number(sessionStorage.getItem(key) || '0');
+      const now = Date.now();
+      if (now - lastRecover > 15_000) {
+        try {
+          sessionStorage.setItem(key, String(now));
+        } catch {}
+        purgeStaleCaches().finally(() => {
+          window.location.reload();
+        });
+      }
+    }
   }, [error]);
+
+  const handleRetry = async () => {
+    setRetrying(true);
+    await purgeStaleCaches();
+    try {
+      router.refresh();
+      reset();
+    } catch {
+      window.location.reload();
+    }
+  };
+
+  const handleGoHome = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    await purgeStaleCaches();
+    try {
+      router.push('/');
+      reset();
+    } catch {
+      window.location.replace(window.location.origin);
+    }
+  };
 
   return (
     <div className="fd-app">
@@ -44,14 +103,16 @@ export default function ErrorBoundary({
         <div style={{ display: 'flex', gap: '0.75rem' }}>
           <button
             type="button"
-            onClick={() => reset()}
+            onClick={handleRetry}
+            disabled={retrying}
             className="fd-pill fd-pill--brand"
             style={{ cursor: 'pointer', padding: '0.5rem 1.25rem' }}
           >
-            Reintentar
+            {retrying ? 'Recargando…' : 'Reintentar'}
           </button>
           <Link
             href="/"
+            onClick={handleGoHome}
             className="fd-pill"
             style={{ textDecoration: 'none', padding: '0.5rem 1.25rem' }}
           >

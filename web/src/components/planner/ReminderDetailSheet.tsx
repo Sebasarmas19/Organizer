@@ -522,9 +522,14 @@ export function ReminderDetailSheet({
               color: 'var(--io-on-tint)',
               fontWeight: 600,
               minHeight: 44,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
             }}
           >
-            ✓ Ya lo entregué / Listo
+            <Glyph name="check" style={{ width: 16, height: 16 }} />
+            <span>Ya lo entregué / Listo</span>
           </button>
 
           {confirmDelete ? (

@@ -273,8 +273,8 @@ await runTest('3. SW Lifecycle & Cache Management', async () => {
   });
   await installWaitPromise;
 
-  const staticCache = env.cacheStorage.get('organizer-static-v2');
-  assert(Boolean(staticCache), 'STATIC_CACHE organizer-static-v2 opened on install');
+  const staticCache = env.cacheStorage.get('organizer-static-v3');
+  assert(Boolean(staticCache), 'STATIC_CACHE organizer-static-v3 opened on install');
   assert(staticCache.entries.has('/icon-192.png'), 'icon-192.png precached on install');
   assert(staticCache.entries.has('/manifest.webmanifest'), 'manifest.webmanifest precached on install');
   assert(staticCache.entries.has('/icon-512.png'), 'icon-512.png precached on install');
@@ -292,7 +292,7 @@ await runTest('3. SW Lifecycle & Cache Management', async () => {
 
   assert(!env.cacheStorage.has('organizer-legacy-v1'), 'Obsolete organizer-legacy-v1 deleted');
   assert(!env.cacheStorage.has('organizer-static-v1'), 'Obsolete organizer-static-v1 deleted');
-  assert(env.cacheStorage.has('organizer-static-v2'), 'Current organizer-static-v2 preserved');
+  assert(env.cacheStorage.has('organizer-static-v3'), 'Current organizer-static-v3 preserved');
 });
 
 // -----------------------------------------------------------------------------
@@ -371,7 +371,7 @@ await runTest('4. Fetch Interception Rules & Exclusions', async () => {
 // -----------------------------------------------------------------------------
 await runTest('5. Static Assets (Cache-First Strategy)', async () => {
   const env = createSwEnvironment();
-  const staticCache = await env.sandbox.caches.open('organizer-static-v2');
+  const staticCache = await env.sandbox.caches.open('organizer-static-v3');
 
   // Seed cache with a chunk
   await staticCache.put(
@@ -426,7 +426,7 @@ await runTest('5. Static Assets (Cache-First Strategy)', async () => {
 // -----------------------------------------------------------------------------
 await runTest('6. Navigation & RSC (Network-First + Offline Cache Fallback)', async () => {
   const env = createSwEnvironment();
-  const pagesCache = await env.sandbox.caches.open('organizer-pages-v2');
+  const pagesCache = await env.sandbox.caches.open('organizer-pages-v3');
 
   function makeNavRequest(url, headers = {}, mode = 'navigate') {
     let responsePromise = null;
@@ -508,7 +508,7 @@ await runTest('6. Navigation & RSC (Network-First + Offline Cache Fallback)', as
 
   // Scenario 6: RSC Fetch (Header RSC: 1 and _rsc query param)
   const rscEnv = createSwEnvironment();
-  const rscPagesCache = await rscEnv.sandbox.caches.open('organizer-pages-v2');
+  const rscPagesCache = await rscEnv.sandbox.caches.open('organizer-pages-v3');
 
   // Online RSC fetch
   rscEnv.sandbox.fetch = async () => new MockResponse('0:["$","div",null,{"children":"RSC Payload"}]', {

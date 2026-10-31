@@ -109,7 +109,7 @@ export function PendientesAddBar({
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: 4,
+                  gap: 5,
                   padding: '2px 8px',
                   borderRadius: 999,
                   background: 'var(--io-tint-soft)',
@@ -117,9 +117,19 @@ export function PendientesAddBar({
                   fontWeight: 600,
                 }}
               >
-                {parsed.date ? `📅 ${parsed.date}` : null}
+                {parsed.date ? (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                    <Icon name="calendar" size="sm" />
+                    {parsed.date}
+                  </span>
+                ) : null}
                 {parsed.date && parsed.time ? ' · ' : null}
-                {parsed.time ? `⏰ ${parsed.time}` : null}
+                {parsed.time ? (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                    <Icon name="clock" size="sm" />
+                    {parsed.time}
+                  </span>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => setDismiss(true)}
@@ -129,11 +139,12 @@ export function PendientesAddBar({
                     color: 'inherit',
                     cursor: 'pointer',
                     padding: '0 2px',
-                    fontWeight: 'bold',
+                    display: 'inline-flex',
+                    alignItems: 'center',
                   }}
                   aria-label="Descartar fecha detectada"
                 >
-                  ×
+                  <Icon name="xmark" size="sm" />
                 </button>
               </span>
               <span style={{ color: 'var(--text-faint)', fontSize: 11 }}>Detectado en vivo</span>

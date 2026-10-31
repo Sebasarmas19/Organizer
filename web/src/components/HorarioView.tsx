@@ -340,8 +340,9 @@ export function HorarioView({
 
       {savedSuccess ? (
         <div className="gutter mb-2">
-          <p className="t-label text-green-700 font-medium">
-            ✓ Guardado. Tus clases ya están en el calendario hasta el final del semestre.
+          <p className="t-label text-green-700 font-medium flex items-center gap-1.5">
+            <Icon name="check-circle" size="sm" />
+            <span>Guardado. Tus clases ya están en el calendario hasta el final del semestre.</span>
           </p>
         </div>
       ) : null}

@@ -63,6 +63,7 @@ export function CalHeader({
           {payload && <CalShareButton payload={payload} />}
           <Link
             href={to(view, stepDate(view, dateStr, -1))}
+            prefetch={false}
             className="fd-btn fd-btn--icon"
             aria-label={`Anterior: ${view}`}
             scroll={false}
@@ -71,6 +72,7 @@ export function CalHeader({
           </Link>
           <Link
             href={to(view, stepDate(view, dateStr, 1))}
+            prefetch={false}
             className="fd-btn fd-btn--icon"
             aria-label={`Siguiente: ${view}`}
             scroll={false}

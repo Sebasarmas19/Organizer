@@ -23,6 +23,7 @@
 import Link from 'next/link';
 import { DAY_HOURS, type Fd4WeekData } from '@/lib/fd4-calendar';
 import { Check, Dot, Flag } from './Marks';
+import { Icon } from '@/components/Icon';
 
 export function WeekView({ data }: { data: Fd4WeekData }) {
   return (
@@ -32,6 +33,7 @@ export function WeekView({ data }: { data: Fd4WeekData }) {
           <Link
             key={d.dateStr}
             href={`/calendario?v=dia&d=${d.dateStr}`}
+            prefetch={false}
             className="fd-strip__day"
             data-today={d.isToday ? 'true' : 'false'}
             scroll={false}
@@ -53,6 +55,7 @@ export function WeekView({ data }: { data: Fd4WeekData }) {
             >
               <Link
                 href={`/calendario?v=dia&d=${d.dateStr}`}
+                prefetch={false}
                 className="fd-daycard__head"
                 scroll={false}
               >
@@ -60,7 +63,7 @@ export function WeekView({ data }: { data: Fd4WeekData }) {
                 {d.hint ? <span className="fd-daycard__hint">{d.hint}</span> : null}
                 <span style={{ flex: 1 }} />
                 <span className="fd-daycard__chev" aria-hidden>
-                  ›
+                  <Icon name="chevron-right" size="sm" />
                 </span>
               </Link>
 
@@ -68,6 +71,7 @@ export function WeekView({ data }: { data: Fd4WeekData }) {
                 {d.reminder ? (
                   <Link
                     href={`/reminders/${d.reminder.id}`}
+                    prefetch={false}
                     className="fd-daycard__rem io-press"
                     style={{ textDecoration: 'none', color: 'inherit' }}
                   >
@@ -82,6 +86,7 @@ export function WeekView({ data }: { data: Fd4WeekData }) {
                 {d.extraRemindersCount > 0 ? (
                   <Link
                     href={`/calendario?v=dia&d=${d.dateStr}`}
+                    prefetch={false}
                     className="fd-daycard__more-rems"
                     scroll={false}
                     style={{ textDecoration: 'none' }}
@@ -94,6 +99,7 @@ export function WeekView({ data }: { data: Fd4WeekData }) {
                 {d.tasks.map((t, i) => (
                   <Link
                     href={`/calendario?v=dia&d=${d.dateStr}`}
+                    prefetch={false}
                     className="fd-daycard__task"
                     key={`${d.dateStr}-t${i}`}
                     scroll={false}
@@ -111,6 +117,7 @@ export function WeekView({ data }: { data: Fd4WeekData }) {
                 {d.free ? (
                   <Link
                     href={`/calendario?v=dia&d=${d.dateStr}`}
+                    prefetch={false}
                     className="fd-empty"
                     scroll={false}
                     style={{ textDecoration: 'none', color: 'inherit' }}
@@ -138,6 +145,7 @@ export function WeekView({ data }: { data: Fd4WeekData }) {
                 <Link
                   key={d.dateStr}
                   href={`/calendario?v=dia&d=${d.dateStr}`}
+                  prefetch={false}
                   className="fd-weekgrid__day"
                   data-today={d.isToday ? 'true' : 'false'}
                   scroll={false}

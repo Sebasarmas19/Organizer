@@ -273,9 +273,10 @@ export function InicioScreen({
                         setTimerPaused(false);
                       }}
                       title="Micro-arranque de 5 minutos"
-                      style={{ fontSize: 13, gap: 4 }}
+                      style={{ fontSize: 13, gap: 4, display: 'inline-flex', alignItems: 'center' }}
                     >
-                      ⏱ 5 min
+                      <Glyph name="clock" style={{ width: 14, height: 14 }} />
+                      <span>5 min</span>
                     </button>
                   ) : null}
                 </div>
@@ -283,10 +284,11 @@ export function InicioScreen({
                 {timerSeconds !== null ? (
                   <div style={{ marginTop: 12, padding: '8px 12px', borderRadius: 12, background: 'var(--io-cell-up)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                      <span style={{ fontSize: 12, fontWeight: 600, color: timerSeconds === 0 ? 'var(--io-tint)' : 'var(--io-label)' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: timerSeconds === 0 ? 'var(--io-tint)' : 'var(--io-label)' }}>
+                        <Glyph name={timerSeconds > 0 ? 'clock' : 'sparkles'} style={{ width: 14, height: 14, flexShrink: 0 }} />
                         {timerSeconds > 0
-                          ? `⏱ Micro-arranque: ${Math.floor(timerSeconds / 60)}:${String(timerSeconds % 60).padStart(2, '0')}${timerPaused ? ' (Pausado)' : ''}`
-                          : '🎉 ¡5 minutos cumplidos!'}
+                          ? `Micro-arranque: ${Math.floor(timerSeconds / 60)}:${String(timerSeconds % 60).padStart(2, '0')}${timerPaused ? ' (Pausado)' : ''}`
+                          : '¡5 minutos cumplidos!'}
                       </span>
                       {timerSeconds > 0 ? (
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
