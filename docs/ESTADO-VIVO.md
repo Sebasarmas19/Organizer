@@ -22,6 +22,7 @@ Detalle en `docs/PENDIENTES.md` § 2.
 Una sesión de Claude Code implementó la entrada del bot académico
 (`/api/bot`, decisiones #84–#96, `docs/09-bot-academico.md`). La migración
 `academic_bot_entry` ya está aplicada en Supabase (columnas nuevas con valor
-por defecto: no rompe la versión desplegada). El código está en el árbol de
-trabajo, sin commit ni despliegue. Ningún token generado todavía.
+por defecto). Desplegado en producción el 2026-12-13 (commit `b56e6bc`).
+Falta: generar el token en Ajustes → Bot académico y pasarle al bot
+`docs/nota-para-el-bot.md`.
 
