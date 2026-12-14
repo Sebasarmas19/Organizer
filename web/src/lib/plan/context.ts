@@ -88,6 +88,7 @@ export async function loadPlanContext(
       .from('reminders')
       .select('id, title, occurs_on, occurs_at')
       .eq('user_id', userId)
+      .is('cancelled_at', null)
       .gte('occurs_on', today)
       .lte('occurs_on', addDays(today, REMINDER_LOOKAHEAD))
       .order('occurs_on', { ascending: true }),

@@ -135,6 +135,7 @@ export async function getReviewData(
       .from('reminders')
       .select('id, title, occurs_on, occurs_at')
       .eq('user_id', userId)
+      .is('cancelled_at', null)
       .gte('occurs_on', todayStr)
       .lte('occurs_on', addDays(weekEnd, 7))
       .order('occurs_on', { ascending: true }),

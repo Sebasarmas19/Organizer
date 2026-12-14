@@ -20,6 +20,7 @@ import {
 
 import type { ReminderOption } from './planner-data';
 
+import { withDisplayTitle } from '@/lib/reminder-label';
 export type PendView = 'tareas' | 'recordatorios';
 
 export type TaskGroup = { label: string; items: TaskRowData[] };
@@ -74,7 +75,7 @@ export async function getPendientesData(
 
     supabase
       .from('reminders')
-      .select('id, title, occurs_on, occurs_at, notice_days, recurrence, reminder_min')
+      .select('id, title, occurs_on, occurs_at, notice_days, recurrence, reminder_min, date_estimated, date_label, cancelled_at')
       .eq('user_id', userId)
       .gte('occurs_on', todayStr)
       .order('occurs_on', { ascending: true }),
@@ -83,7 +84,7 @@ export async function getPendientesData(
   ]);
 
   const items = (itemsRes.data ?? []) as unknown as Task[];
-  const reminders = (remindersRes.data ?? []) as unknown as Reminder[];
+  const reminders = ((remindersRes.data ?? []) as unknown as Reminder[]).map(withDisplayTitle);
   const contextName = new Map((contextsRes.data ?? []).map((c) => [c.id, c.name]));
   const reminderTitle = new Map(reminders.map((r) => [r.id, r.title]));
 

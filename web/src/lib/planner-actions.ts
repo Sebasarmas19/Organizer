@@ -227,9 +227,13 @@ export async function createReminder(input: ReminderInput): Promise<{ id: string
 export async function updateReminder(id: string, input: ReminderInput): Promise<void> {
   const { supabase, user } = await requireUser();
   const row = reminderRow(input);
+  /* Decisión #91: si lo cargó el bot y lo editas tú, pasa a ser tuyo. El bot
+     deja de tocarlo (conserva `external_id` para no duplicarlo) y si Módulo 7
+     cambia algo, te lo cuenta en vez de pisarlo. Editar uno cancelado lo
+     vuelve a activar: lo estás usando. */
   const { data, error } = await supabase
     .from('reminders')
-    .update(row)
+    .update({ ...row, source: 'manual', cancelled_at: null })
     .eq('id', id)
     .eq('user_id', user.id)
     .select('context_id')

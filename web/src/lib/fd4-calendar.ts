@@ -7,6 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Reminder, Task } from '@/lib/supabase/database.types';
 import { formatClock, formatWhen } from './home';
 import { dayRangeUtc, formatTimeOfDay, timeToMinutes } from './tz';
+import { withDisplayTitle } from '@/lib/reminder-label';
 import {
   MONTH_NAMES_CAP_ES,
   MONTH_NAMES_ES,
@@ -419,7 +420,7 @@ export async function getWeekView(
       .lte('due_on', sundayStr),
     supabase
       .from('reminders')
-      .select('id, title, occurs_on, occurs_at, notice_days, recurrence, reminder_min, context_id, notes')
+      .select('id, title, occurs_on, occurs_at, notice_days, recurrence, reminder_min, context_id, notes, date_estimated, date_label, cancelled_at')
       .eq('user_id', userId)
       .or(`and(occurs_on.gte.${mondayStr},occurs_on.lte.${sundayStr}),recurrence.not.is.null`)
       .order('occurs_at', { ascending: true, nullsFirst: false }),
@@ -428,7 +429,7 @@ export async function getWeekView(
   /* Las clases no entran al calendario (#79): tienen su módulo Clases/Horario. */
   const blocks = (blocksRes.data ?? []).filter((b) => b.source !== 'template' && !b.reminder_id);
   const items = itemsRes.data ?? [];
-  const reminders = (remindersRes.data ?? []) as Reminder[];
+  const reminders = ((remindersRes.data ?? []) as Reminder[]).map(withDisplayTitle);
 
   const cards: WeekDayCard[] = days.map((dateStr) => {
     const dayBlocks = blocks.filter((b) => localDay(b.starts_at, timezone) === dateStr);
@@ -650,7 +651,7 @@ export async function getDayView(
       .eq('due_on', dateStr),
     supabase
       .from('reminders')
-      .select('id, title, occurs_on, occurs_at, notice_days, recurrence, reminder_min, context_id, notes')
+      .select('id, title, occurs_on, occurs_at, notice_days, recurrence, reminder_min, context_id, notes, date_estimated, date_label, cancelled_at')
       .eq('user_id', userId)
       .or(`occurs_on.eq.${dateStr},recurrence.not.is.null`)
       .order('occurs_at', { ascending: true, nullsFirst: false }),
@@ -663,7 +664,7 @@ export async function getDayView(
 
   const rawBlocks = blocksRes.data ?? [];
   const items = (itemsRes.data ?? []) as Pick<Task, 'id' | 'title' | 'due_on' | 'context_id' | 'status'>[];
-  const reminders = ((remindersRes.data ?? []) as Reminder[]).filter(
+  const reminders = ((remindersRes.data ?? []) as Reminder[]).map(withDisplayTitle).filter(
     (r) => r.occurs_on === dateStr || (r.recurrence && isOccurrenceOn(r.occurs_on, r.recurrence, dateStr))
   );
   const contextName = new Map((contextsRes.data ?? []).map((c) => [c.id, c.name]));

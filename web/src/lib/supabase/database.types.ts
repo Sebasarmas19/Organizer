@@ -56,6 +56,16 @@ export type ResourceKind = 'tool' | 'skill' | 'article' | 'video' | 'repo' | 'ot
 
 /** `recurrence` para recordatorios periódicos */
 export type ReminderRecurrence = 'daily' | 'weekly' | 'monthly' | 'yearly';
+/** Quién creó la fila: el usuario a mano o el bot académico (docs/09-bot-academico.md). */
+export type RecordSource = 'manual' | 'bot';
+export type BotEventKind =
+  | 'created'
+  | 'moved'
+  | 'cancelled'
+  | 'restored'
+  | 'external_moved'
+  | 'external_cancelled'
+  | 'schedule_differs';
 
 export interface Database {
   public: {
@@ -78,6 +88,8 @@ export interface Database {
           grace_remaining: number;
           grace_reset_at: string;
           capture_token_hash: string | null;
+          bot_token_hash: string | null;
+          bot_token_created_at: string | null;
           last_review_at: string | null;
           created_at: string;
         };
@@ -94,6 +106,8 @@ export interface Database {
           grace_remaining?: number;
           grace_reset_at?: string;
           capture_token_hash?: string | null;
+          bot_token_hash?: string | null;
+          bot_token_created_at?: string | null;
           last_review_at?: string | null;
           created_at?: string;
         };
@@ -110,6 +124,8 @@ export interface Database {
           kind: ContextKind;
           color: string | null;
           archived_at: string | null;
+          source: RecordSource;
+          external_id: string | null;
           created_at: string;
         };
         Insert: {
@@ -119,6 +135,8 @@ export interface Database {
           kind?: ContextKind;
           color?: string | null;
           archived_at?: string | null;
+          source?: RecordSource;
+          external_id?: string | null;
           created_at?: string;
         };
         Update: Partial<Database['public']['Tables']['contexts']['Insert']>;
@@ -219,6 +237,7 @@ export interface Database {
           active_from: string;
           active_until: string | null;
           location: string | null;
+          source: RecordSource;
           created_at: string;
         };
         Insert: {
@@ -233,6 +252,7 @@ export interface Database {
           active_from?: string;
           active_until?: string | null;
           location?: string | null;
+          source?: RecordSource;
           created_at?: string;
         };
         Update: Partial<Database['public']['Tables']['schedule_templates']['Insert']>;
@@ -379,6 +399,11 @@ export interface Database {
           notice_days: number | null;
           recurrence: ReminderRecurrence | null;
           reminder_min: number | null;
+          source: RecordSource;
+          external_id: string | null;
+          date_estimated: boolean;
+          date_label: string | null;
+          cancelled_at: string | null;
           created_at: string;
         };
         Insert: {
@@ -392,9 +417,55 @@ export interface Database {
           notice_days?: number | null;
           recurrence?: ReminderRecurrence | null;
           reminder_min?: number | null;
+          source?: RecordSource;
+          external_id?: string | null;
+          date_estimated?: boolean;
+          date_label?: string | null;
+          cancelled_at?: string | null;
           created_at?: string;
         };
         Update: Partial<Database['public']['Tables']['reminders']['Insert']>;
+        Relationships: [];
+      };
+
+      /* ---------------------------------------------- bot académico --
+         docs/09-bot-academico.md. `bot_dismissed` lo llena un trigger al
+         borrar un reminder con `external_id`: el bot no lo vuelve a crear.
+         `bot_events` es lo que cambió, para contarlo en UNA notificación. */
+      bot_dismissed: {
+        Row: {
+          user_id: string;
+          external_id: string;
+          dismissed_at: string;
+        };
+        Insert: {
+          user_id: string;
+          external_id: string;
+          dismissed_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['bot_dismissed']['Insert']>;
+        Relationships: [];
+      };
+      bot_events: {
+        Row: {
+          id: string;
+          user_id: string;
+          reminder_id: string | null;
+          kind: BotEventKind;
+          detail: Record<string, unknown>;
+          created_at: string;
+          notified_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          reminder_id?: string | null;
+          kind: BotEventKind;
+          detail?: Record<string, unknown>;
+          created_at?: string;
+          notified_at?: string | null;
+        };
+        Update: Partial<Database['public']['Tables']['bot_events']['Insert']>;
         Relationships: [];
       };
     };

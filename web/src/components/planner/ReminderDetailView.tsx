@@ -160,7 +160,7 @@ export function ReminderDetailView({ detail, isNew }: { detail: ReminderDetail; 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span className="fd5-chip">
             <Icon name="flag" size="sm" className="fd5-flag" />
-            Reminder · {detail.past ? 'ya pasó' : detail.distance}
+            Reminder · {detail.cancelled ? 'cancelada' : detail.past ? 'ya pasó' : detail.distance}
           </span>
           {detail.recurrence ? (
             <span className="fd5-chip" style={{ color: 'var(--io-tint)' }}>
@@ -175,8 +175,14 @@ export function ReminderDetailView({ detail, isNew }: { detail: ReminderDetail; 
             </span>
           ) : null}
         </div>
-        <h1>{detail.title}</h1>
+        <h1 style={detail.cancelled ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}>{detail.title}</h1>
         <p>{detail.when}</p>
+        {detail.cancelled ? (
+          <p className="fd5-rhead__notes">
+            Se canceló. No te va a avisar más, pero no se borra
+            {total > 0 ? ': tus tareas siguen aquí, decide tú qué hacer con ellas.' : '.'}
+          </p>
+        ) : null}
         {detail.notes ? <p className="fd5-rhead__notes">{detail.notes}</p> : null}
       </header>
 

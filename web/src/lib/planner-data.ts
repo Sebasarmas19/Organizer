@@ -72,6 +72,10 @@ export type ReminderDetail = {
   /** "en 6 días", "hoy", "hace 2 días" */
   distance: string;
   past: boolean;
+  /** Fecha aproximada: "Semana 5". Null = fecha exacta. */
+  estimatedLabel: string | null;
+  /** Cancelada (bot académico): no avisa, pero no se borra (regla 5). */
+  cancelled: boolean;
   todayStr: string;
   tasks: PlannedTask[];
   /** Tareas vivas sin reminder: se pueden colgar de este. */
@@ -233,7 +237,7 @@ export async function getReminderDetail(
   const [remRes, tasksRes, candRes] = await Promise.all([
     supabase
       .from('reminders')
-      .select('id, title, occurs_on, occurs_at, notice_days, recurrence, reminder_min, notes')
+      .select('id, title, occurs_on, occurs_at, notice_days, recurrence, reminder_min, notes, date_estimated, date_label, cancelled_at')
       .eq('id', id)
       .eq('user_id', userId)
       .maybeSingle(),
@@ -275,9 +279,13 @@ export async function getReminderDetail(
     recurrence: r.recurrence as ReminderRecurrence | null,
     reminderMin: r.reminder_min,
     notes: r.notes,
-    when: formatWhen(r.occurs_on, r.occurs_at, timezone),
-    distance: formatDistance(todayStr, r.occurs_on),
+    when: r.date_estimated
+      ? (r.date_label ?? 'Fecha') + ' · aprox. ' + formatWhen(r.occurs_on, r.occurs_at, timezone)
+      : formatWhen(r.occurs_on, r.occurs_at, timezone),
+    distance: r.cancelled_at ? 'cancelada' : formatDistance(todayStr, r.occurs_on),
     past: r.occurs_on < todayStr,
+    estimatedLabel: r.date_estimated ? (r.date_label ?? 'Fecha estimada') : null,
+    cancelled: Boolean(r.cancelled_at),
     todayStr,
     planCal,
     tasks: tasks.map((t) => {
@@ -407,6 +415,7 @@ export async function getReminderOptions(
     .from('reminders')
     .select('id, title, occurs_on, occurs_at')
     .eq('user_id', userId)
+    .is('cancelled_at', null)
     .gte('occurs_on', addDays(todayStr, -1))
     .order('occurs_on', { ascending: true })
     .limit(50);

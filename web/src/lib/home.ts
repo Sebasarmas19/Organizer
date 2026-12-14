@@ -9,6 +9,7 @@ import { DEFAULT_TIMEZONE } from './profile';
 import { dayRangeUtc, formatTimeOfDay } from './tz';
 import { computeStreak } from './streak';
 import { reviewWeekStart } from './push/server/schedule';
+import { withDisplayTitle } from '@/lib/reminder-label';
 import {
   MONTH_NAMES_CAP_ES,
   WEEKDAY_FULL_ES,
@@ -268,8 +269,10 @@ export async function getHomeData(
     /* Próximos reminders: solo campos necesarios */
     supabase
       .from('reminders')
-      .select('id, title, occurs_on, occurs_at, notice_days, recurrence, reminder_min')
+      .select('id, title, occurs_on, occurs_at, notice_days, recurrence, reminder_min, date_estimated, date_label, cancelled_at')
       .eq('user_id', userId)
+      /* Las canceladas no ocupan sitio en Inicio: se avisó y se ven en Pendientes. */
+      .is('cancelled_at', null)
       .gte('occurs_on', todayStr)
       .lte('occurs_on', horizonStr)
       .order('occurs_on', { ascending: true })
@@ -300,7 +303,7 @@ export async function getHomeData(
 
   const blocks = blocksRes.data ?? [];
   const items = (itemsRes.data ?? []) as unknown as Task[];
-  const reminders = (remindersRes.data ?? []) as unknown as Reminder[];
+  const reminders = ((remindersRes.data ?? []) as unknown as Reminder[]).map(withDisplayTitle);
 
   const contextName = new Map((contextsRes.data ?? []).map((c) => [c.id, c.name]));
 

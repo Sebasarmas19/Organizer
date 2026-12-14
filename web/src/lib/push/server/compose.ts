@@ -371,6 +371,14 @@ export function composeWeekArmed(): NotificationText {
 export interface PrepAlertInput {
   title: string;
   daysAway: number;
+  /** Fecha aproximada ("semana 5"): se dice, para no prometer un día exacto. */
+  estimated?: boolean;
+}
+
+function prepWhen(input: PrepAlertInput): string {
+  const base =
+    input.daysAway <= 0 ? 'Hoy' : input.daysAway === 1 ? 'Mañana' : 'En ' + input.daysAway + ' días';
+  return input.estimated ? base + ' aprox.' : base;
 }
 
 /**
@@ -379,9 +387,7 @@ export interface PrepAlertInput {
  * días antes; si ya tiene tareas, no sale.
  */
 export function composePrepAlert(input: PrepAlertInput): NotificationText {
-  const when =
-    input.daysAway <= 0 ? 'Hoy' : input.daysAway === 1 ? 'Mañana' : 'En ' + input.daysAway + ' días';
-  const title = fitText(when + ': ' + input.title, TITLE_MAX);
+  const title = fitText(prepWhen(input) + ': ' + input.title, TITLE_MAX);
 
   let body: string;
   if (input.daysAway <= 1) {
@@ -396,6 +402,161 @@ export function composePrepAlert(input: PrepAlertInput): NotificationText {
     title,
     body: fitText(body, BODY_MAX),
   };
+}
+
+/**
+ * Varios sin preparar el mismo día van en UNA notificación, no en una por
+ * evaluación: al cargar el semestre entero de golpe (bot académico), una
+ * semana de parciales serían cuatro avisos seguidos y a partir del segundo,
+ * ruido. Con uno solo se usa el texto de siempre.
+ */
+export function composePrepAlerts(inputs: PrepAlertInput[]): NotificationText {
+  if (inputs.length === 1) return composePrepAlert(inputs[0]);
+  const sorted = [...inputs].sort((a, b) => a.daysAway - b.daysAway);
+  const parts = sorted.map((input) => fitText(input.title, 34) + ' (' + prepWhen(input).toLowerCase() + ')');
+  return {
+    title: fitText(inputs.length + ' sin tareas de preparación', TITLE_MAX),
+    body: joinWithBudget(parts, BODY_MAX),
+  };
+}
+
+/**
+ * Une partes con ` · ` mientras quepan, y cierra con `+N más` si sobran.
+ * Nunca deja la lista a medias sin decirlo: nada se pierde en silencio.
+ */
+export function joinWithBudget(parts: string[], budget: number): string {
+  const kept: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const rest = parts.length - i - 1;
+    const tail = rest > 0 ? SEPARATOR + '+' + rest + ' más' : '';
+    const candidate = [...kept, parts[i]].join(SEPARATOR);
+    if ((candidate + tail).length <= budget) {
+      kept.push(parts[i]);
+      continue;
+    }
+    if (kept.length === 0) {
+      /* Ni la primera cabe entera: se recorta ella, no se pierde el recuento. */
+      const more = SEPARATOR + '+' + (parts.length - 1) + ' más';
+      return parts.length > 1 ? fitText(parts[i], budget - more.length) + more : fitText(parts[i], budget);
+    }
+    return kept.join(SEPARATOR) + SEPARATOR + '+' + (parts.length - kept.length) + ' más';
+  }
+  return kept.join(SEPARATOR);
+}
+
+/* ─────────────────────────── 7b · cambios del bot académico (2026-12) ── */
+
+export interface BotWhen {
+  date: string;
+  time: string | null;
+  estimated: boolean;
+}
+
+export interface BotChange {
+  kind: 'created' | 'moved' | 'cancelled' | 'restored' | 'external_moved' | 'external_cancelled' | 'schedule_differs';
+  /** El título del reminder, o el nombre de la materia en `schedule_differs`. */
+  title: string;
+  /** La fecha nueva (la de Módulo 7). */
+  when?: BotWhen | null;
+  /** En `external_moved`: la fecha que tiene el usuario, que no se tocó. */
+  yours?: BotWhen | null;
+  /** En `cancelled`: tareas abiertas colgadas, que siguen ahí. */
+  openTasks?: number;
+}
+
+const SHORT_DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+/** `mañana 8:00` · `jue 14 ene` · `lun 9 feb aprox.` */
+export function botWhenText(when: BotWhen, today: string): string {
+  const delta = Math.round((Date.parse(when.date + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z')) / 86400000);
+  const d = new Date(when.date + 'T12:00:00Z');
+  let text =
+    delta === 0 ? 'hoy' : delta === 1 ? 'mañana' : SHORT_DAYS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + SHORT_MONTHS[d.getUTCMonth()];
+  if (when.time) text += ' ' + Number(when.time.slice(0, 2)) + ':' + when.time.slice(3, 5);
+  if (when.estimated) text += ' aprox.';
+  return text;
+}
+
+/**
+ * Lo que el bot cambió desde el último aviso, en UNA notificación. Al cargar
+ * el semestre entero llegan 30 de golpe: se cuentan, no se recitan.
+ * Orden: lo que se cae (cancelaciones), lo que se mueve, lo que vuelve, el
+ * horario, y al final lo nuevo, la más cercana primero.
+ */
+export function composeBotDigest(changes: BotChange[], today: string): NotificationText {
+  const w = (when: BotWhen | null | undefined) => (when ? botWhenText(when, today) : '');
+
+  if (changes.length === 1) {
+    const c = changes[0];
+    switch (c.kind) {
+      case 'created':
+        return { title: 'Nueva evaluación', body: fitText(c.title + ' · ' + w(c.when), BODY_MAX) };
+      case 'moved':
+        return { title: 'Cambió de fecha', body: fitText(c.title + ' → ' + w(c.when), BODY_MAX) };
+      case 'restored':
+        return { title: 'Vuelve a estar en pie', body: fitText(c.title + ' · ' + w(c.when), BODY_MAX) };
+      case 'cancelled': {
+        const tasks = c.openTasks
+          ? '. Tus ' + (c.openTasks === 1 ? 'tarea sigue ahí' : c.openTasks + ' tareas siguen ahí')
+          : '';
+        const tail = tasks || '. Queda a la vista como cancelada';
+        return { title: 'Cancelada en Módulo 7', body: fitText(c.title, BODY_MAX - tail.length) + tail };
+      }
+      case 'external_moved': {
+        const tail = '. La tuya: ' + w(c.yours);
+        return {
+          title: 'Módulo 7 dice otra fecha',
+          body: fitText(c.title, BODY_MAX - tail.length - w(c.when).length - 2) + ': ' + w(c.when) + tail,
+        };
+      }
+      case 'external_cancelled': {
+        const tail = '. La tuya sigue igual';
+        return { title: 'Módulo 7 la canceló', body: fitText(c.title, BODY_MAX - tail.length) + tail };
+      }
+      case 'schedule_differs':
+        return {
+          title: 'Tu horario no coincide',
+          body: fitText(c.title + ': Zona U tiene otro horario. El tuyo sigue igual', BODY_MAX),
+        };
+    }
+  }
+
+  const short = (title: string) => fitText(title, 30);
+
+  /* Solo nuevas (la carga del semestre): el título las cuenta, el cuerpo
+     dice qué viene primero. */
+  if (changes.every((c) => c.kind === 'created')) {
+    const next = [...changes]
+      .sort((a, b) => (a.when?.date ?? '').localeCompare(b.when?.date ?? ''))
+      .map((c) => short(c.title) + ' ' + w(c.when));
+    const lead = 'Próximas: ';
+    return {
+      title: fitText(changes.length + ' evaluaciones nuevas', TITLE_MAX),
+      body: lead + joinWithBudget(next, BODY_MAX - lead.length),
+    };
+  }
+
+  const order: BotChange['kind'][] = ['cancelled', 'external_cancelled', 'moved', 'external_moved', 'restored', 'schedule_differs'];
+  const parts: string[] = [];
+  for (const kind of order) {
+    for (const c of changes.filter((x) => x.kind === kind)) {
+      if (kind === 'cancelled' || kind === 'external_cancelled') parts.push('Cancelada: ' + short(c.title));
+      else if (kind === 'moved' || kind === 'external_moved') parts.push(short(c.title) + ' → ' + w(c.when));
+      else if (kind === 'restored') parts.push('Vuelve: ' + short(c.title));
+      else parts.push('Horario de ' + short(c.title) + ' distinto');
+    }
+  }
+  const created = changes
+    .filter((c) => c.kind === 'created')
+    .sort((a, b) => (a.when?.date ?? '').localeCompare(b.when?.date ?? ''));
+  if (created.length > 0 && created.length <= 2) {
+    for (const c of created) parts.push('Nueva: ' + short(c.title) + ' ' + w(c.when));
+  } else if (created.length > 2) {
+    parts.push(created.length + ' nuevas, la próxima ' + short(created[0].title) + ' ' + w(created[0].when));
+  }
+
+  return { title: fitText('Módulo 7: ' + changes.length + ' cambios', TITLE_MAX), body: joinWithBudget(parts, BODY_MAX) };
 }
 
 /* ───────────────────────────────────── 8 · algo para leer (v2) ── */

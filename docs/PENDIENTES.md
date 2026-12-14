@@ -42,8 +42,10 @@ Falta a mano: añadir la URL en Supabase → Authentication → URL Configuratio
 
 1. **F4 · Ritual del domingo**: hoy la notificación semanal lleva a
    `/pendientes`; falta el flujo guiado de 5 minutos.
-2. **Materias sin reminders automáticos**: los parciales se crean a mano como
-   reminder.
+2. ~~**Materias sin reminders automáticos**~~ → resuelto el 2026-12-13 con la
+   entrada del bot académico (`/api/bot`, `docs/09-bot-academico.md`). Falta
+   desplegar, generar el token en Ajustes → Bot académico y pasarle al bot
+   `docs/nota-para-el-bot.md`.
 3. `/anadir` como sheet en vez de pantalla completa.
 
 ## Reglas técnicas

@@ -357,3 +357,89 @@ revoke all on function public.enforce_allowed_signup() from public, anon, authen
 create trigger enforce_allowed_signup
   before insert or update of email on auth.users
   for each row execute function public.enforce_allowed_signup();
+
+-- ═══════════════════════════════════════════════════════════════════
+-- BOT ACADÉMICO (2026-12-13, migración academic_bot_entry)
+-- Decisiones #84–#96 · contrato en docs/09-bot-academico.md
+-- El bot entra por /api/bot con su propio token; nunca toca la base.
+-- ═══════════════════════════════════════════════════════════════════
+
+alter table public.reminders
+  add column if not exists source text not null default 'manual'
+    check (source in ('manual', 'bot')),
+  add column if not exists external_id text
+    check (external_id is null or length(external_id) between 1 and 200),
+  add column if not exists date_estimated boolean not null default false,
+  add column if not exists date_label text
+    check (date_label is null or length(date_label) <= 40),
+  add column if not exists cancelled_at timestamptz;
+
+create unique index if not exists reminders_external_id_uq
+  on public.reminders (user_id, external_id) where external_id is not null;
+
+alter table public.contexts
+  add column if not exists source text not null default 'manual'
+    check (source in ('manual', 'bot')),
+  add column if not exists external_id text
+    check (external_id is null or length(external_id) between 1 and 200);
+
+create unique index if not exists contexts_external_id_uq
+  on public.contexts (user_id, external_id) where external_id is not null;
+
+alter table public.schedule_templates
+  add column if not exists source text not null default 'manual'
+    check (source in ('manual', 'bot'));
+
+-- Token del bot: solo el hash. Separado de capture_token_hash (Siri).
+alter table public.profiles
+  add column if not exists bot_token_hash text,
+  add column if not exists bot_token_created_at timestamptz;
+
+create unique index if not exists profiles_bot_token_hash_uq
+  on public.profiles (bot_token_hash) where bot_token_hash is not null;
+
+-- Lo que el usuario borró: el bot no lo vuelve a crear.
+create table if not exists public.bot_dismissed (
+  user_id      uuid not null references auth.users on delete cascade,
+  external_id  text not null,
+  dismissed_at timestamptz not null default now(),
+  primary key (user_id, external_id)
+);
+alter table public.bot_dismissed enable row level security;
+create policy "own bot dismissed" on public.bot_dismissed
+  for all using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+create or replace function public.remember_dismissed_bot_reminder()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if old.external_id is not null then
+    insert into public.bot_dismissed (user_id, external_id)
+    values (old.user_id, old.external_id)
+    on conflict do nothing;
+  end if;
+  return old;
+end;
+$$;
+revoke all on function public.remember_dismissed_bot_reminder() from public, anon, authenticated;
+
+create trigger remember_dismissed_bot_reminder
+  after delete on public.reminders
+  for each row execute function public.remember_dismissed_bot_reminder();
+
+-- Lo que cambió por el bot, para contarlo en UNA notificación.
+create table if not exists public.bot_events (
+  id           uuid primary key default gen_random_uuid(),
+  user_id      uuid not null references auth.users on delete cascade,
+  reminder_id  uuid references public.reminders on delete cascade,
+  kind         text not null check (kind in
+                 ('created', 'moved', 'cancelled', 'restored', 'external_moved', 'external_cancelled', 'schedule_differs')),
+  detail       jsonb not null default '{}'::jsonb,
+  created_at   timestamptz not null default now(),
+  notified_at  timestamptz
+);
+create index if not exists bot_events_pending_idx
+  on public.bot_events (user_id, created_at) where notified_at is null;
+create index if not exists bot_events_reminder_idx on public.bot_events (reminder_id);
+alter table public.bot_events enable row level security;
+create policy "own bot events" on public.bot_events
+  for select using (user_id = (select auth.uid()));

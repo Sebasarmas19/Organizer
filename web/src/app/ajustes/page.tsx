@@ -116,6 +116,18 @@ export default async function AjustesPage() {
                   </div>
                   <span className="fd-more__chev" aria-hidden>›</span>
                 </Link>
+
+                <Link href="/ajustes/bot" className="fd-more">
+                  <div>
+                    <span style={{ color: 'var(--text)', fontWeight: 600, display: 'block' }}>
+                      Bot académico
+                    </span>
+                    <span className="fd-sub" style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+                      Módulo 7 y Zona U cargan tus evaluaciones
+                    </span>
+                  </div>
+                  <span className="fd-more__chev" aria-hidden>›</span>
+                </Link>
               </div>
             </div>
           </section>

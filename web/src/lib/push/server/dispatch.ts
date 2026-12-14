@@ -36,8 +36,11 @@ import {
   composeAdvanceNotice,
   composeBeforeBlock,
   composeEvening,
-  composePrepAlert,
+  composeBotDigest,
+  composePrepAlerts,
   composeResource,
+  type BotChange,
+  type BotWhen,
   composeMorning,
   composeTest,
   composeWeeklyReview,
@@ -93,6 +96,22 @@ interface ReminderRow {
   occurs_on: string;
   occurs_at: string | null;
   notice_days: number | null;
+  /** Fecha aproximada ("semana 5"), cargada por el bot académico. */
+  date_estimated?: boolean;
+}
+
+interface BotEventRow {
+  id: string;
+  reminder_id: string | null;
+  kind: BotChange['kind'];
+  detail: {
+    title?: string;
+    course?: string;
+    to?: BotWhen;
+    yours?: BotWhen;
+    open_tasks?: number;
+  };
+  created_at: string;
 }
 
 interface SubscriptionRow extends PushSubscription {
@@ -240,6 +259,28 @@ export async function dispatchDue(env: DispatchEnvironment): Promise<DispatchRep
         await deliver(env, profile.id, 'prep_alert', notice.dedupeKey, notice.text, report, {
           url: notice.url,
           tag: notice.dedupeKey,
+        });
+      }
+    }
+
+    /* 2026-12 · lo que cambió el bot académico, todo junto, mañana o noche. */
+    const isEvening = due_.some((due) => due.kind === 'evening');
+    if (isMorning || isEvening) {
+      const digest = await buildBotDigest(env, profile.id, local.date);
+      if (digest) {
+        await deliver(
+          env,
+          profile.id,
+          'bot_digest',
+          'bot_digest:' + local.date + ':' + (isMorning ? 'morning' : 'evening'),
+          digest.text,
+          report,
+          { url: digest.url, tag: 'bot_digest' }
+        );
+        /* Contados, salga o no: si no hay teléfono suscrito, repetirlos
+           mañana no arregla nada y acumularía un aviso cada vez más largo. */
+        await update(env.db, 'bot_events?id=in.' + inList(digest.eventIds), {
+          notified_at: now.toISOString(),
         });
       }
     }
@@ -504,6 +545,7 @@ async function buildDaySlots(
     env.db,
     'reminders?user_id=eq.' + profile.id +
       '&occurs_on=eq.' + date +
+      '&cancelled_at=is.null' +
       '&select=id,title,occurs_on,occurs_at,notice_days'
   );
 
@@ -547,7 +589,8 @@ async function findLeadReminder(
     'reminders?user_id=eq.' + profile.id +
       '&occurs_on=gte.' + today +
       '&occurs_on=lte.' + horizon +
-      '&order=occurs_on.asc&select=id,title,occurs_on,occurs_at,notice_days'
+      '&cancelled_at=is.null' +
+      '&order=occurs_on.asc&select=id,title,occurs_on,occurs_at,notice_days,date_estimated'
   );
 
   const inRange = reminders.filter(
@@ -572,7 +615,9 @@ async function findLeadReminder(
 
     return {
       title: reminder.title,
-      whenLabel: isToday ? 'Hoy' : relativeDayLabel(today, reminder.occurs_on),
+      whenLabel: isToday
+        ? 'Hoy'
+        : relativeDayLabel(today, reminder.occurs_on) + (reminder.date_estimated ? ' aprox.' : ''),
     };
   }
 
@@ -769,7 +814,8 @@ async function buildPrepAlerts(
     'reminders?user_id=eq.' + profile.id +
       '&occurs_on=gt.' + today +
       '&occurs_on=lte.' + horizon +
-      '&select=id,title,occurs_on,occurs_at,notice_days'
+      '&cancelled_at=is.null' +
+      '&select=id,title,occurs_on,occurs_at,notice_days,date_estimated'
   );
   const candidates = reminders.filter((r) =>
     PREP_ALERT_DAYS.includes(daysBetween(today, r.occurs_on))
@@ -784,13 +830,91 @@ async function buildPrepAlerts(
   );
   const withTasks = new Set(tasks.map((t) => t.reminder_id));
 
-  return candidates
-    .filter((r) => !withTasks.has(r.id))
-    .map((r) => ({
-      dedupeKey: 'prep_alert:' + r.id + ':' + today,
-      text: composePrepAlert({ title: r.title, daysAway: daysBetween(today, r.occurs_on) }),
-      url: '/reminders/' + r.id,
-    }));
+  const unprepared = candidates.filter((r) => !withTasks.has(r.id));
+  if (unprepared.length === 0) return [];
+
+  const inputs = unprepared.map((r) => ({
+    title: r.title,
+    daysAway: daysBetween(today, r.occurs_on),
+    estimated: Boolean(r.date_estimated),
+  }));
+
+  /* Uno solo: su aviso de siempre, que abre ese reminder. Varios: UNO que
+     los nombra a todos (2026-12, bot académico: sin ráfagas). */
+  if (unprepared.length === 1) {
+    const r = unprepared[0];
+    return [{ dedupeKey: 'prep_alert:' + r.id + ':' + today, text: composePrepAlerts(inputs), url: '/reminders/' + r.id }];
+  }
+  return [{ dedupeKey: 'prep_alerts:' + today, text: composePrepAlerts(inputs), url: '/pendientes' }];
+}
+
+/**
+ * Lo que cambió el bot académico desde el último aviso (`bot_events` sin
+ * `notified_at`), resumido por reminder: si se creó y luego se movió, se
+ * cuenta como nueva con la fecha final; si se creó y se canceló antes de
+ * contarlo, no se cuenta. Lo que ya pasó no se cuenta.
+ */
+async function buildBotDigest(
+  env: DispatchEnvironment,
+  userId: string,
+  today: string
+): Promise<{ text: NotificationText; url: string; eventIds: string[] } | null> {
+  const events = await select<BotEventRow>(
+    env.db,
+    'bot_events?user_id=eq.' + userId +
+      '&notified_at=is.null&order=created_at.asc&limit=300' +
+      '&select=id,reminder_id,kind,detail,created_at'
+  );
+  if (events.length === 0) return null;
+
+  const byReminder = new Map<string, BotEventRow[]>();
+  const changes: (BotChange & { reminderId: string | null })[] = [];
+  const seenCourses = new Set<string>();
+  for (const event of events) {
+    if (event.reminder_id) {
+      const list = byReminder.get(event.reminder_id) ?? [];
+      list.push(event);
+      byReminder.set(event.reminder_id, list);
+    } else if (event.kind === 'schedule_differs' && event.detail.course && !seenCourses.has(event.detail.course)) {
+      seenCourses.add(event.detail.course);
+      changes.push({ kind: 'schedule_differs', title: event.detail.course, reminderId: null });
+    }
+  }
+
+  for (const [reminderId, list] of byReminder) {
+    const first = list[0];
+    const last = list[list.length - 1];
+    const lastWhen = [...list].reverse().find((e) => e.detail.to)?.detail.to ?? null;
+    if (lastWhen && lastWhen.date < today) continue;
+    const title = last.detail.title ?? first.detail.title ?? '';
+    if (first.kind === 'created') {
+      if (last.kind === 'cancelled') continue;
+      changes.push({ kind: 'created', title, when: lastWhen, reminderId });
+      continue;
+    }
+    changes.push({
+      kind: last.kind,
+      title,
+      when: last.detail.to ?? null,
+      yours: last.detail.yours ?? null,
+      openTasks: last.detail.open_tasks,
+      reminderId,
+    });
+  }
+
+  const eventIds = events.map((e) => e.id);
+  if (changes.length === 0) {
+    /* Nada que contar (todo pasado o anulado): se marcan y ya. */
+    await update(env.db, 'bot_events?id=in.' + inList(eventIds), { notified_at: new Date().toISOString() });
+    return null;
+  }
+
+  const only = changes.length === 1 ? changes[0] : null;
+  return {
+    text: composeBotDigest(changes, today),
+    url: only?.reminderId ? '/reminders/' + only.reminderId : only ? '/clases' : '/calendario',
+    eventIds,
+  };
 }
 
 /**

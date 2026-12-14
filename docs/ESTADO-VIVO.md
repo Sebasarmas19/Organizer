@@ -2,7 +2,7 @@
 
 > **Para una sesión nueva.** Qué hay corriendo *ahora mismo*.
 
-Última actualización: 2026-09-27
+Última actualización: 2026-12-13
 
 ## No hay workers activos
 
@@ -16,3 +16,12 @@ en `main` (PR #1) y desplegado en https://organizer-sebas-projects1901.vercel.ap
 ## Despliegue
 
 Detalle en `docs/PENDIENTES.md` § 2.
+
+## Bot académico (2026-12-13)
+
+Una sesión de Claude Code implementó la entrada del bot académico
+(`/api/bot`, decisiones #84–#96, `docs/09-bot-academico.md`). La migración
+`academic_bot_entry` ya está aplicada en Supabase (columnas nuevas con valor
+por defecto: no rompe la versión desplegada). El código está en el árbol de
+trabajo, sin commit ni despliegue. Ningún token generado todavía.
+
