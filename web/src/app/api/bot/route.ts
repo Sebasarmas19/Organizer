@@ -18,9 +18,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getTodayString } from '@/lib/date-utils';
+import { authenticateBotHeader } from '@/lib/bot/auth';
 import { parsePayload } from '@/lib/bot/contract';
-import { readState, syncCourse, syncReminder, type BotOwner, type CourseResult, type ReminderResult } from '@/lib/bot/sync';
-import { hashBotToken, BOT_TOKEN_PREFIX } from '@/lib/bot/token';
+import { readState, syncBotBatch, type BotOwner } from '@/lib/bot/sync';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -32,18 +32,7 @@ function fail(status: number, error: string) {
 }
 
 async function authenticate(request: NextRequest): Promise<BotOwner | null> {
-  const header = request.headers.get('authorization') ?? '';
-  if (!header.toLowerCase().startsWith('bearer ')) return null;
-  const token = header.slice(7).trim();
-  if (!token.startsWith(BOT_TOKEN_PREFIX) || token.length < 40 || token.length > 200) return null;
-
-  const admin = createAdminClient();
-  const { data } = await admin
-    .from('profiles')
-    .select('id, timezone')
-    .eq('bot_token_hash', hashBotToken(token))
-    .maybeSingle();
-  return data ? { id: data.id, timezone: data.timezone || 'America/Caracas' } : null;
+  return authenticateBotHeader(createAdminClient(), request.headers.get('authorization'));
 }
 
 export async function GET(request: NextRequest) {
@@ -80,37 +69,7 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient();
   const today = getTodayString(owner.timezone);
+  const result = await syncBotBatch(admin, owner, today, parsed);
 
-  /* Las materias primero: los reminders de la misma llamada las referencian. */
-  const courseIds = new Map<string, string>();
-  const courses: CourseResult[] = [];
-  for (const course of parsed.courses) {
-    try {
-      const result = await syncCourse(admin, owner, today, course);
-      if (result.id && result.result !== 'needs_link') courseIds.set(course.key, result.id);
-      courses.push(result);
-    } catch (error) {
-      console.error('POST /api/bot (materia):', error);
-      courses.push({ key: course.key, result: 'error', error: 'Error del servidor' });
-    }
-  }
-
-  const reminders: ReminderResult[] = [];
-  for (const reminder of parsed.reminders) {
-    try {
-      reminders.push(await syncReminder(admin, owner, today, reminder, courseIds));
-    } catch (error) {
-      console.error('POST /api/bot (reminder):', error);
-      reminders.push({ key: reminder.key, result: 'error', error: 'Error del servidor' });
-    }
-  }
-
-  /* Lo que no pasó la validación, con su motivo. El resto ya se aplicó. */
-  for (const r of parsed.rejected) {
-    const row = { key: r.key ?? '#' + r.index, result: 'error' as const, error: r.error };
-    if (r.kind === 'course') courses.push(row);
-    else reminders.push(row);
-  }
-
-  return NextResponse.json({ courses, reminders }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
 }

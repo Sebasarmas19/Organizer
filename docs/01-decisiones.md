@@ -185,3 +185,15 @@ decidió con su mismo criterio.
 | 94 | Sin duplicados al crear | Si ya tienes un reminder parecido (misma materia, ±14 días), la entrada responde `needs_link` con los candidatos y **no crea nada**. El bot elige: `link_to` (es ese) o `create: true` (es otro) | El servidor no adivina por el título: el bot (un modelo) compara mejor, y el servidor garantiza que no se cree a ciegas |
 | 95 | Sin spam | Cada cambio del bot es una fila en `bot_events`; el despachador los cuenta **juntos en una sola notificación**, en la ventana de la mañana o de la noche (*"30 evaluaciones nuevas · Próximas: …"*). **"Sin preparar" se agrupa**: varios el mismo día van en una notificación (vale también para los tuyos). Los reminders del bot no traen aviso de minutos antes | Al inicio del semestre llegan 30 de golpe. Una ráfaga se ignora, y lo que se ignora iOS lo esconde |
 | 96 | Qué datos entran | **El bot no crea tareas.** Las notas las arma el servidor con peso (%), puntos sobre 20, individual/grupo, un detalle corto (≤200) y el enlace https a Módulo 7. No hay campo de notas libres | Las notas del usuario no tienen por dónde entrar, y lo que el bot no debe hacer se impide por código |
+
+## Servidor MCP de Organizer (2026-12-20)
+
+Para que PanaUcab (y cualquier otro asistente en Orca) use herramientas claras
+en vez de llamadas HTTP manuales a `/api/bot`, Organizer expone un servidor
+MCP general. Guía operativa en `docs/10-mcp-organizer.md`.
+
+| # | Decisión | Valor | Razón |
+|---|---|---|---|
+| 97 | Transporte y conexión desde Orca | **Endpoint Streamable HTTP sin estado en `/api/mcp` (Vercel) + lanzador local por stdio (`web/mcp/organizer-mcp.mjs`)** | `orca bot tools add <comando>` no permite pasar cabeceras `Authorization: Bearer`. El puente local (Node puro, cero dependencias npm) lee `ORGANIZER_BOT_TOKEN` del entorno de Windows y reenvía JSON-RPC 2.0 por HTTPS a Vercel. La clave de servicio de Supabase nunca sale del servidor |
+| 98 | Autenticación del MCP | **Reutiliza `ORGANIZER_BOT_TOKEN`** (`profiles.bot_token_hash`, prefijo `orgbot_…`) | Mismo cliente (el bot), mismo alcance de escritura y revocación inmediata en un clic desde **Ajustes → Bot académico** para `/api/bot` y `/api/mcp` a la vez. Evita duplicar tokens, no exige variables nuevas en Vercel ni cambios de esquema o UI, y sigue aislado de `CAPTURE_TOKEN` (Siri) |
+| 99 | Alcance de herramientas MCP | **Lectura completa** (resumen, materias y horario, reminders, tareas, calendario, recursos y estado de sincronización); **escritura limitada** a materias, horario y reminders del bot por clave estable (`key`) | Reutiliza `parsePayload` y `syncBotBatch` de `web/src/lib/bot/` sin duplicar reglas: el servidor impide por código tocar filas con `owner: "user"`, crear tareas (`items`) o borrar registros, y garantiza idempotencia al repetir una carga. Organizer sigue siendo una app general, sin pantallas universitarias |
