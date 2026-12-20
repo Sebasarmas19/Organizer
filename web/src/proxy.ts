@@ -43,11 +43,12 @@ function isPublic(pathname: string): boolean {
   }
 
   // Endpoints con autenticación propia por Bearer token (Siri Shortcuts / Cron secret)
-  // /api/bot: el bot académico, con su propio token (docs/09-bot-academico.md)
+  // /api/bot y /api/mcp: el bot académico y el servidor MCP, con su propio token
   if (
     pathname.startsWith('/api/capture') ||
     pathname.startsWith('/api/push/cron') ||
-    pathname === '/api/bot'
+    pathname === '/api/bot' ||
+    pathname === '/api/mcp'
   ) {
     return true;
   }

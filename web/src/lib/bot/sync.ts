@@ -30,7 +30,7 @@ import type { BotEventKind, Database } from '@/lib/supabase/database.types';
 import { materializeScheduleTemplates } from '@/lib/calendar';
 import { addDays } from '@/lib/date-utils';
 import { dayRangeUtc, timeToMinutes, zonedIso } from '@/lib/tz';
-import { composeNotes, scheduleSignature, type CourseIn, type ReminderIn } from './contract';
+import { composeNotes, scheduleSignature, type CourseIn, type ParsedPayload, type ReminderIn } from './contract';
 
 type Admin = SupabaseClient<Database>;
 
@@ -577,4 +577,53 @@ export async function readState(admin: Admin, owner: BotOwner, today: string) {
       })),
     dismissed: (dismissed.data ?? []).map((d) => d.external_id),
   };
+}
+
+export type BotBatchResult = {
+  courses: CourseResult[];
+  reminders: ReminderResult[];
+};
+
+/**
+ * Ejecuta un lote ya validado con `parsePayload`: primero materias (para que
+ * los reminders de la misma llamada resuelvan `course_key`), luego reminders,
+ * y al final anexa los rechazados en la validación. Compartido por `/api/bot`
+ * y las herramientas de escritura de `/api/mcp`.
+ */
+export async function syncBotBatch(
+  admin: Admin,
+  owner: BotOwner,
+  today: string,
+  parsed: ParsedPayload
+): Promise<BotBatchResult> {
+  const courseIds = new Map<string, string>();
+  const courses: CourseResult[] = [];
+  for (const course of parsed.courses) {
+    try {
+      const result = await syncCourse(admin, owner, today, course);
+      if (result.id && result.result !== 'needs_link') courseIds.set(course.key, result.id);
+      courses.push(result);
+    } catch (error) {
+      console.error('syncBotBatch (materia):', error);
+      courses.push({ key: course.key, result: 'error', error: 'Error del servidor' });
+    }
+  }
+
+  const reminders: ReminderResult[] = [];
+  for (const reminder of parsed.reminders) {
+    try {
+      reminders.push(await syncReminder(admin, owner, today, reminder, courseIds));
+    } catch (error) {
+      console.error('syncBotBatch (reminder):', error);
+      reminders.push({ key: reminder.key, result: 'error', error: 'Error del servidor' });
+    }
+  }
+
+  for (const r of parsed.rejected) {
+    const row = { key: r.key ?? '#' + r.index, result: 'error' as const, error: r.error };
+    if (r.kind === 'course') courses.push(row);
+    else reminders.push(row);
+  }
+
+  return { courses, reminders };
 }
